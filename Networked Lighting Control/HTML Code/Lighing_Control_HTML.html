@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ESP32 Lighting Controller</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+        }
+        .container {
+            text-align: center;
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        #color-picker-container {
+            margin-bottom: 20px;
+        }
+        .button-group {
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            margin: 10px;
+            border: none;
+            border-radius: 5px;
+            background-color: #4CAF50;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .off-button {
+            background-color: #f44336;
+        }
+        button.off-button:hover {
+            background-color: #e53935;
+        }
+        h2 {
+            margin-top: 20px;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@jaames/iro@5.5.1/dist/iro.min.js"></script>
+    <script>
+        var colorPicker = new iro.ColorPicker("#color-picker-container", {
+            width: 220,
+            color: "rgb(255, 0, 0)",  // Set an initial color value
+            wheelLightness: true,     // Handle lightness on the wheel
+            padding: 8,
+            handleRadius: 6,
+            innerRadius: 60
+        });
+
+        var currentColor = colorPicker.color.rgb;  // Capture the initial color
+
+        document.addEventListener('DOMContentLoaded', function() {
+            colorPicker.on('color:change', function(color) {
+                currentColor = color.rgb;
+                currentColor.a = 1; // Ensure the alpha channel is fully opaque
+                console.log("Color changed:", currentColor);
+            });
+        });
+
+        function applyColorToESP(espId) {
+            const safeRed = Math.min(Math.max(currentColor.r, 0), 255);
+            const safeGreen = Math.min(Math.max(currentColor.g, 0), 255);
+            const safeBlue = Math.min(Math.max(currentColor.b, 0), 255);
+
+            console.log(`Applying color to ESP32 #${espId} with RGB(${safeRed}, ${safeGreen}, ${safeBlue})`);
+
+            fetch('/set_color', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ esp_id: espId, red: safeRed, green: safeGreen, blue: safeBlue })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    console.log(`Color successfully applied to ESP32 #${espId}`);
+                } else {
+                    console.error(`Error: ${data.error}`);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+        }
+
+        function turnOffLight(espId) {
+            console.log("Turning off light for ESP ID:", espId);  // Debugging log
+            fetch('/set_color', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ esp_id: espId, turn_off: true })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    console.log(`ESP32 #${espId} turned off`);
+                } else {
+                    console.error(`Error: ${data.error}`);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+        }
+
+        function toggleLamp(lampId) {
+            fetch('/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: new URLSearchParams({
+                    action: 'toggle_lamp_' + lampId
+                })
+            })
+            .then(response => {
+                if (response.ok) {
+                    console.log('Lamp toggled successfully');
+                } else {
+                    console.error('Failed to toggle lamp');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+        }
+    </script>
+</head>
+<body>
+    <div class="container">
+        <div id="color-picker-container"></div>
+
+        <div class="button-group">
+            <button onclick="applyColorToESP('F008D1D3F1B4')">Apply to ESP32 #1</button>
+            <button class="off-button" onclick="turnOffLight('F008D1D3F1B4')">Turn Off ESP32 #1</button>
+        </div>
+
+        <div class="button-group">
+            <button onclick="applyColorToESP('A0A3B32D746C')">Apply to ESP32 #2</button>
+            <button class="off-button" onclick="turnOffLight('A0A3B32D746C')">Turn Off ESP32 #2</button>
+        </div>
+
+        <div class="button-group">
+            <button onclick="applyColorToESP('D8BC38E4C554')">Apply to ESP32 #3</button>
+            <button class="off-button" onclick="turnOffLight('D8BC38E4C554')">Turn Off ESP32 #3</button>
+        </div>
+
+        <h2>Lamp Controls</h2>
+        <div class="button-group">
+            <button onclick="toggleLamp('E86BEADEC3EC')">Toggle Living Room Lamp</button>
+        </div>
+
+        <div class="button-group">
+            <button onclick="toggleLamp('D8BC38FAE87C')">Toggle Dining Room Lamp</button>
+        </div>
+        
+        <div class="button-group">
+            <button onclick="toggleLamp('A0DD6C0E581C')">Toggle Bedroom Floor Lamp</button>
+        </div>
+
+        <div class="button-group">
+            <button onclick="toggleLamp('D0EF76454A8C')">Toggle Bedside Lamp</button>
+        </div>
+                
+    </div>
+</body>
+</html>
